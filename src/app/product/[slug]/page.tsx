@@ -30,11 +30,17 @@ export default async function ProductPage(props: { params: Promise<{ slug: strin
         <h1 className="text-5xl">{p.code}</h1>
         <p className="mt-1 text-lg">{p.name}</p>
         {p.tagline && <p className="mt-2 font-script text-2xl text-mustard">{p.tagline}</p>}
-        <p className="mt-4 text-2xl">
-          {p.price != null ? <><span className="font-medium text-burgundy">{inr(p.price)}</span>{p.mrp && p.mrp > p.price && <><span className="ml-3 text-base text-[#2b2024]/50 line-through">{inr(p.mrp)}</span><span className="ml-2 text-sm text-rosedeep">{off}% off</span></>}</> : <span className="text-base text-[#2b2024]/60">Price coming soon</span>}
-        </p>
+        {(() => {
+          const ss = sizesOf(p);
+          const hasSizePricing = ss.some((s) => s.price != null) && new Set(ss.filter((s) => s.price != null).map((s) => s.price)).size > 1;
+          const priceRange = hasSizePricing ? [Math.min(...ss.filter((s) => s.price != null).map((s) => s.price!)), Math.max(...ss.filter((s) => s.price != null).map((s) => s.price!))] : null;
+          return <p className="mt-4 text-2xl">
+            {hasSizePricing && priceRange ? <><span className="font-medium text-burgundy">{inr(priceRange[0])} – {inr(priceRange[1])}</span></> :
+            p.price != null ? <><span className="font-medium text-burgundy">{inr(p.price)}</span>{p.mrp && p.mrp > p.price && <><span className="ml-3 text-base text-[#2b2024]/50 line-through">{inr(p.mrp)}</span><span className="ml-2 text-sm text-rosedeep">{off}% off</span></>}</> : <span className="text-base text-[#2b2024]/60">Price coming soon</span>}
+          </p>;
+        })()}
         {p.description && <p className="mt-4 leading-relaxed">{p.description}</p>}
-        <ProductBuy sheet={sheetMode()} name={p.name} productId={p.id} code={p.code} sizes={sizesOf(p)} canBuy={sellable(p)} priceSet={p.price != null} />
+        <ProductBuy sheet={sheetMode()} name={p.name} productId={p.id} code={p.code} sizes={sizesOf(p)} canBuy={sellable(p)} priceSet={p.price != null} basePrice={p.price} />
         <dl className="mt-8 divide-y divide-rose/60 border-y border-rose/60">
           {specs.map(([k, v]) => <div key={k} className="flex justify-between py-2 text-sm"><dt className="uppercase tracking-wider text-burgundy/80">{k}</dt><dd>{v}</dd></div>)}
         </dl>

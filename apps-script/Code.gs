@@ -1,19 +1,15 @@
 /**
- * SANIA – Google Sheet backend (Web App) v2
+ * SANIA – Google Sheet backend (Web App) v3
  *
- * Paste into: Sheet > Extensions > Apps Script. Then Deploy > New deployment > Web app.
- *
- * Sheet layout (as of Dec 2026):
+ * Sheet layout (Dec 2026):
  *   Row 1 = title/pricing note (skipped)
- *   Row 2 = headers: (blank) | PRODUCT CODE | Category | Price (₹) | (blank) | (blank) | M Qty | L Qty | XL Qty | 2XL | 3XL | 4XL | 5XL | 6XL
- *   Row 3+ = data rows. Column A may say "NEW STOCK-" for new arrivals.
+ *   Row 2 = headers: (blank) | PRODUCT CODE | Category | M Qty | M Price (₹) | L Qty | L Price (₹) | XL Qty | XL Price (₹) | 2XL | 2XL Price (₹) | 3XL | 3XL Price (₹) | 4XL | 4XL Price (₹) | 5XL | 5XL Price (₹) | 6XL | 6XL Price (₹)
+ *   Row 3+ = data rows.
  *
- * No Active column: every row with a non-empty product code is treated as active.
- * No Product Name column: the website uses the SKU as the display name.
- * No Image URL column: images come from Google Drive via productImages.ts.
+ * Each size has a Qty column and a Price column. Price can vary by size.
  *
- * GET  -> { ok:true, products:[{ sku, name, category, price, image, sizes:{M:n,...}, active }] }
- * POST -> body (text/plain JSON) { sku, size, secret? }  reduces that size's Qty by 1.
+ * GET  -> { ok:true, products:[{ sku, name, category, price, image, sizes:{M:n,...}, prices:{M:n,...}, active }] }
+ * POST -> body { sku, size, secret? }  reduces that size's Qty by 1.
  */
 
 var SHEET_NAME = 'Sheet1';
@@ -27,21 +23,35 @@ function doGet() {
       if (!sku) return null;
 
       var sizes = {};
+      var prices = {};
+      var firstPrice = null;
       SIZES.forEach(function (s) {
-        var ci = t.col[s.toLowerCase()];
-        if (ci === undefined) { sizes[s] = null; return; }
-        var v = r[ci];
-        sizes[s] = (v === '' || v === null || v === undefined) ? null : Number(v) || 0;
+        var qtyCol = t.col[s.toLowerCase() + '_qty'];
+        var priceCol = t.col[s.toLowerCase() + '_price'];
+
+        if (qtyCol === undefined) { sizes[s] = null; } else {
+          var v = r[qtyCol];
+          sizes[s] = (v === '' || v === null || v === undefined) ? null : Number(v) || 0;
+        }
+
+        if (priceCol !== undefined) {
+          var pv = r[priceCol];
+          var p = (pv === '' || pv === null || pv === undefined) ? null : Number(pv) || null;
+          prices[s] = p;
+          if (p !== null && firstPrice === null) firstPrice = p;
+        } else {
+          prices[s] = null;
+        }
       });
 
-      var price = r[t.col.price];
       return {
         sku: sku,
         name: sku,
         category: String(r[t.col.category] || '').trim(),
-        price: (price === '' || price === null || price === undefined) ? null : Number(price),
+        price: firstPrice,
         image: '',
         sizes: sizes,
+        prices: prices,
         active: true
       };
     }).filter(function (p) { return p !== null; });
@@ -64,7 +74,7 @@ function doPost(e) {
     if (!sku || SIZES.indexOf(size) < 0) return json_({ ok: false, error: 'Invalid sku or size' });
 
     var t = readTable_();
-    var colIdx = t.col[size.toLowerCase()];
+    var colIdx = t.col[size.toLowerCase() + '_qty'];
     if (colIdx === undefined) return json_({ ok: false, error: 'Size column not found: ' + size });
 
     var rowPos = -1;
@@ -86,15 +96,10 @@ function doPost(e) {
   }
 }
 
-/**
- * Reads the sheet. Row 1 is a title row (skipped). Row 2 has headers.
- * Maps header names to column positions by normalising: lowercase, strip parens, strip " qty" suffix.
- */
 function readTable_() {
   var sheet = SpreadsheetApp.getActive().getSheetByName(SHEET_NAME) || SpreadsheetApp.getActive().getSheets()[0];
   var values = sheet.getDataRange().getValues();
 
-  // Find the header row: look for a row containing "PRODUCT CODE" (case-insensitive)
   var headerIdx = -1;
   for (var r = 0; r < Math.min(5, values.length); r++) {
     for (var c = 0; c < values[r].length; c++) {
@@ -110,15 +115,25 @@ function readTable_() {
   var headers = values[headerIdx];
   var col = {};
 
-  // Map well-known headers
   headers.forEach(function (h, i) {
     var raw = String(h).trim();
-    var norm = raw.replace(/\(.*?\)/g, '').trim().toLowerCase().replace(/\s+qty$/, '');
-    if (norm === 'product code') col.code = i;
-    else if (norm === 'category') col.category = i;
-    else if (norm === 'price') col.price = i;
-    // Size columns: M, L, XL, 2XL, 3XL, 4XL, 5XL, 6XL
-    else if (/^(m|l|xl|2xl|3xl|4xl|5xl|6xl)$/i.test(norm)) col[norm.toLowerCase()] = i;
+    var norm = raw.replace(/\(.*?\)/g, '').trim().toLowerCase();
+
+    if (norm === 'product code') { col.code = i; return; }
+    if (norm === 'category') { col.category = i; return; }
+
+    // Check for price columns: "M Price", "L Price", "2XL Price", etc.
+    var priceMatch = norm.match(/^(m|l|xl|2xl|3xl|4xl|5xl|6xl)\s+price$/i);
+    if (priceMatch) {
+      col[priceMatch[1].toLowerCase() + '_price'] = i;
+      return;
+    }
+
+    // Check for qty columns: "M Qty", "L Qty", or bare size names "2XL", "3XL"
+    var qtyNorm = norm.replace(/\s+qty$/, '');
+    if (/^(m|l|xl|2xl|3xl|4xl|5xl|6xl)$/i.test(qtyNorm)) {
+      col[qtyNorm.toLowerCase() + '_qty'] = i;
+    }
   });
 
   if (col.code === undefined) throw new Error('Missing PRODUCT CODE column');

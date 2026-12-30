@@ -3,9 +3,9 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useCart } from '@/lib/cart';
 import type { Size } from '@/lib/types';
-import { hasDb, waLink } from '@/lib/utils';
+import { hasDb, inr, waLink } from '@/lib/utils';
 
-export default function ProductBuy({ productId, code, name = '', sizes, canBuy, priceSet, sheet = false }: { productId: string; code: string; name?: string; sizes: Size[]; canBuy: boolean; priceSet: boolean; sheet?: boolean }) {
+export default function ProductBuy({ productId, code, name = '', sizes, canBuy, priceSet, basePrice, sheet = false }: { productId: string; code: string; name?: string; sizes: Size[]; canBuy: boolean; priceSet: boolean; basePrice: number | null; sheet?: boolean }) {
   const { add } = useCart();
   const router = useRouter();
   const [size, setSize] = useState('');
@@ -15,6 +15,8 @@ export default function ProductBuy({ productId, code, name = '', sizes, canBuy, 
   const [done, setDone] = useState('');
   const cur = sizes.find((s) => s.size === size);
   const max = Math.min(10, cur?.stock || 1);
+  const activePrice = cur?.price ?? basePrice;
+  const hasSizePricing = sizes.some((s) => s.price != null) && new Set(sizes.filter((s) => s.price != null).map((s) => s.price)).size > 1;
 
   async function orderFromSheet() {
     if (!size) { setMsg('Please select a size'); return; }
@@ -44,6 +46,8 @@ export default function ProductBuy({ productId, code, name = '', sizes, canBuy, 
       </div>
       {!sizes.length && <p className="text-sm">Sizes coming soon.</p>}
       {cur && cur.stock <= 5 && <p className="mt-2 text-sm text-[#2b2024]/70">Only {cur.stock} left</p>}
+      {hasSizePricing && cur?.price != null && <p className="mt-3 text-xl font-medium text-burgundy">{inr(cur.price)}</p>}
+      {hasSizePricing && !cur && <p className="mt-3 text-sm text-[#2b2024]/60">Select a size to see the price</p>}
       <button className="btn-primary mt-6 w-full" disabled={busy || !canBuy} onClick={orderFromSheet}>{busy ? 'Placing order…' : 'Buy / Order'}</button>
       {msg && <p role="alert" className="mt-3 text-sm text-rosedeep">{msg}</p>}
       {done && <div role="status" className="mt-3 rounded bg-rose/40 p-3 text-sm text-burgundy">{done}

@@ -8,4 +8,4 @@ export type Product = {
   product_sizes?: Size[]; product_images?: Img[];
 };
 export const ORDER_STATUSES = ['Order Placed', 'Payment Confirmed', 'Processing', 'Dispatched', 'Delivered', 'Cancelled'] as const;
-export const SIZE_PRESETS = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL'];
+export const SIZE_PRESETS = ['M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL', '6XL'];

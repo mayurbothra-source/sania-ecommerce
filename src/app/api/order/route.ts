@@ -6,7 +6,7 @@ import { sheetMode } from '@/lib/sheet';
 // The Apps Script URL and secret stay on the server.
 export async function POST(req: Request) {
   if (!sheetMode()) return NextResponse.json({ ok: false, error: 'Not enabled' }, { status: 404 });
-  const p = z.object({ sku: z.string().trim().min(1).max(40), size: z.enum(['XS', 'S', 'M', 'L', 'XL', 'XXL']) }).safeParse(await req.json().catch(() => null));
+  const p = z.object({ sku: z.string().trim().min(1).max(40), size: z.enum(['M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL', '6XL']) }).safeParse(await req.json().catch(() => null));
   if (!p.success) return NextResponse.json({ ok: false, error: 'Invalid request' }, { status: 400 });
   try {
     const r = await fetch(process.env.SHEET_URL!, {

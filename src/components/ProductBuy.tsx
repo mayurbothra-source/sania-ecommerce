@@ -11,24 +11,15 @@ export default function ProductBuy({ productId, code, name = '', sizes, canBuy, 
   const [size, setSize] = useState('');
   const [qty, setQty] = useState(1);
   const [msg, setMsg] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState('');
   const cur = sizes.find((s) => s.size === size);
   const max = Math.min(10, cur?.stock || 1);
-  const activePrice = cur?.price ?? basePrice;
   const hasSizePricing = sizes.some((s) => s.price != null) && new Set(sizes.filter((s) => s.price != null).map((s) => s.price)).size > 1;
 
-  async function orderFromSheet() {
+  function goToCheckout() {
     if (!size) { setMsg('Please select a size'); return; }
-    setBusy(true); setMsg('');
-    try {
-      const r = await fetch('/api/order', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sku: code, size }) });
-      const d = await r.json();
-      if (d.ok) { setDone(`Order placed for ${code} (size ${size}). Thank you!`); setSize(''); router.refresh(); }
-      else { setMsg(d.error || 'Sorry, that size just sold out.'); router.refresh(); }
-    } catch { setMsg('Something went wrong. Please try again.'); }
-    setBusy(false);
+    router.push(`/checkout?sku=${encodeURIComponent(code)}&size=${encodeURIComponent(size)}`);
   }
+
   if (sheet) return (
     <div className="mt-6">
       <p className="label">Size</p>
@@ -37,7 +28,7 @@ export default function ProductBuy({ productId, code, name = '', sizes, canBuy, 
           const off = s.stock < 1;
           return (
             <div key={s.id} className="text-center">
-              <button type="button" disabled={off} onClick={() => { setSize(s.size); setMsg(''); setDone(''); }}
+              <button type="button" disabled={off} onClick={() => { setSize(s.size); setMsg(''); }}
                 className={`min-w-12 rounded border px-3 py-2 text-sm ${size === s.size ? 'border-burgundy bg-burgundy text-ivory' : 'border-rose bg-white'} ${off ? 'cursor-not-allowed text-[#2b2024]/30' : ''}`}>{s.size}</button>
               {off && <p className="mt-1 text-[10px] uppercase tracking-wide text-rosedeep">Out of Stock</p>}
             </div>
@@ -48,22 +39,20 @@ export default function ProductBuy({ productId, code, name = '', sizes, canBuy, 
       {cur && cur.stock <= 5 && <p className="mt-2 text-sm text-[#2b2024]/70">Only {cur.stock} left</p>}
       {hasSizePricing && cur?.price != null && <p className="mt-3 text-xl font-medium text-burgundy">{inr(cur.price)}</p>}
       {hasSizePricing && !cur && <p className="mt-3 text-sm text-[#2b2024]/60">Select a size to see the price</p>}
-      {canBuy ? <button className="btn-primary mt-6 w-full" disabled={busy} onClick={orderFromSheet}>{busy ? 'Placing order…' : 'Buy / Order'}</button>
+      {canBuy ? <button className="btn-primary mt-6 w-full" onClick={goToCheckout}>Buy Now</button>
         : <a href={waLink(`Hi SANIA, I'd like to order ${code} ${name}`)} target="_blank" rel="noreferrer" className="btn-primary mt-6 block w-full text-center">Order on WhatsApp</a>}
       {msg && <p role="alert" className="mt-3 text-sm text-rosedeep">{msg}</p>}
-      {done && <div role="status" className="mt-3 rounded bg-rose/40 p-3 text-sm text-burgundy">{done}
-        <a href={waLink(`Hi SANIA, I just ordered ${code} ${name} – please confirm my order.`)} target="_blank" rel="noreferrer" className="btn-outline mt-2 w-full">Confirm on WhatsApp</a></div>}
     </div>
   );
   if (!hasDb) return (
     <div className="mt-6">
       <a href={waLink(`Hi SANIA, I'd like to order ${code}`)} target="_blank" rel="noreferrer" className="btn-primary w-full">Order on WhatsApp</a>
-      <p className="mt-2 text-xs text-[#2b2024]/60">Message us the product code {code} and we’ll confirm size, price and delivery.</p>
+      <p className="mt-2 text-xs text-[#2b2024]/60">Message us the product code {code} and we'll confirm size, price and delivery.</p>
     </div>
   );
   if (!canBuy) return (
     <div className="mt-6">
-      <p className="rounded bg-rose/40 p-3 text-sm">{priceSet ? 'Currently out of stock.' : 'Pricing coming soon.'} Message us and we’ll let you know.</p>
+      <p className="rounded bg-rose/40 p-3 text-sm">{priceSet ? 'Currently out of stock.' : 'Pricing coming soon.'} Message us and we'll let you know.</p>
       <a href={waLink(`Hi SANIA, I'm interested in ${code}`)} target="_blank" rel="noreferrer" className="btn-outline mt-3 w-full">Ask on WhatsApp</a>
     </div>
   );

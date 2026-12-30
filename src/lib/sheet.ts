@@ -9,8 +9,13 @@ type Row = { sku: string; name: string; category: string; price: number | null; 
 const ORDER = ['M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL', '6XL'];
 
 export async function fetchSheetRows(): Promise<Row[]> {
-  const r = await fetch(process.env.SHEET_URL!, { cache: 'no-store', signal: AbortSignal.timeout(10000) });
-  const j = await r.json();
+  let r = await fetch(process.env.SHEET_URL!, { cache: 'no-store', signal: AbortSignal.timeout(10000), redirect: 'manual' });
+  if (r.status >= 300 && r.status < 400) {
+    const loc = r.headers.get('location');
+    if (loc) r = await fetch(loc, { cache: 'no-store', signal: AbortSignal.timeout(10000) });
+  }
+  const text = await r.text();
+  const j = JSON.parse(text);
   if (!j.ok) throw new Error(j.error || 'Sheet error');
   return j.products as Row[];
 }

@@ -48,7 +48,8 @@ export default function ProductBuy({ productId, code, name = '', sizes, canBuy, 
       {cur && cur.stock <= 5 && <p className="mt-2 text-sm text-[#2b2024]/70">Only {cur.stock} left</p>}
       {hasSizePricing && cur?.price != null && <p className="mt-3 text-xl font-medium text-burgundy">{inr(cur.price)}</p>}
       {hasSizePricing && !cur && <p className="mt-3 text-sm text-[#2b2024]/60">Select a size to see the price</p>}
-      <button className="btn-primary mt-6 w-full" disabled={busy || !canBuy} onClick={orderFromSheet}>{busy ? 'Placing order…' : 'Buy / Order'}</button>
+      {canBuy ? <button className="btn-primary mt-6 w-full" disabled={busy} onClick={orderFromSheet}>{busy ? 'Placing order…' : 'Buy / Order'}</button>
+        : <a href={waLink(`Hi SANIA, I'd like to order ${code} ${name}`)} target="_blank" rel="noreferrer" className="btn-primary mt-6 block w-full text-center">Order on WhatsApp</a>}
       {msg && <p role="alert" className="mt-3 text-sm text-rosedeep">{msg}</p>}
       {done && <div role="status" className="mt-3 rounded bg-rose/40 p-3 text-sm text-burgundy">{done}
         <a href={waLink(`Hi SANIA, I just ordered ${code} ${name} – please confirm my order.`)} target="_blank" rel="noreferrer" className="btn-outline mt-2 w-full">Confirm on WhatsApp</a></div>}

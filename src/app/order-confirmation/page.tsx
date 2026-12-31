@@ -6,27 +6,31 @@ import { inr, waLink } from '@/lib/utils';
 
 const UPI_ID = process.env.NEXT_PUBLIC_UPI_ID || '';
 
+type OrderItem = { code: string; name: string; size: string; qty: number; price: number };
+
 function ConfirmationInner() {
   const params = useSearchParams();
-  const sku = params.get('sku') || '';
-  const size = params.get('size') || '';
-  const price = Number(params.get('price')) || 0;
+  const total = Number(params.get('total')) || 0;
   const customerName = params.get('customerName') || '';
-  const productName = params.get('productName') || sku;
+  let items: OrderItem[] = [];
+  try { items = JSON.parse(params.get('items') || '[]'); } catch {}
 
-  if (!sku || !size || !price) return (
+  if (!total || !items.length) return (
     <div className="px-4 py-20 text-center">
       <h1 className="text-4xl">No order found</h1>
       <Link href="/shop" className="btn-primary mt-6 inline-block">Browse products</Link>
     </div>
   );
 
-  const txnNote = `SANIA Order ${sku} Size ${size}`;
+  const txnNote = items.length === 1
+    ? `SANIA Order ${items[0].code} Size ${items[0].size}`
+    : `SANIA Order ${items.length} items`;
   const upiLink = UPI_ID
-    ? `upi://pay?pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURIComponent('SANIA')}&am=${price}&cu=INR&tn=${encodeURIComponent(txnNote)}`
+    ? `upi://pay?pa=${encodeURIComponent(UPI_ID)}&pn=${encodeURIComponent('SANIA')}&am=${total}&cu=INR&tn=${encodeURIComponent(txnNote)}`
     : '';
 
-  const whatsappText = `Hi SANIA, I just placed an order:\n\nProduct: ${sku} - ${productName}\nSize: ${size}\nAmount: ${inr(price)}\nName: ${customerName}\n\nPlease confirm my order.`;
+  const itemLines = items.map((i) => `${i.code} - ${i.name} (${i.size}) x${i.qty} = ${inr(i.price * i.qty)}`).join('\n');
+  const whatsappText = `Hi SANIA, I just placed an order:\n\n${itemLines}\n\nTotal: ${inr(total)}\nName: ${customerName}\n\nPlease confirm my order.`;
 
   return (
     <div className="mx-auto max-w-lg px-4 py-10 text-center">
@@ -37,15 +41,28 @@ function ConfirmationInner() {
       </div>
 
       <h1 className="mt-4 text-3xl text-burgundy">Order Placed!</h1>
-      <p className="mt-2 text-[#2b2024]/70">Your order for <strong>{sku}</strong> ({productName}) in size <strong>{size}</strong> has been reserved.</p>
+      <p className="mt-2 text-[#2b2024]/70">
+        {items.length === 1
+          ? <>Your order for <strong>{items[0].code}</strong> ({items[0].name}) in size <strong>{items[0].size}</strong> has been reserved.</>
+          : <>Your order for <strong>{items.length} items</strong> has been reserved.</>}
+      </p>
 
-      <div className="card mt-6">
+      <div className="card mt-6 text-left">
         <h2 className="text-xl">Order Details</h2>
-        <dl className="mt-3 space-y-2 text-sm text-left">
-          <div className="flex justify-between"><dt className="text-[#2b2024]/70">Product</dt><dd className="font-medium">{sku} - {productName}</dd></div>
-          <div className="flex justify-between"><dt className="text-[#2b2024]/70">Size</dt><dd className="font-medium">{size}</dd></div>
+        <ul className="mt-3 divide-y divide-rose/50">
+          {items.map((item, idx) => (
+            <li key={idx} className="flex justify-between py-2 text-sm">
+              <div>
+                <p className="font-medium">{item.code} - {item.name}</p>
+                <p className="text-[#2b2024]/70">Size {item.size} x {item.qty}</p>
+              </div>
+              <p className="font-medium">{inr(item.price * item.qty)}</p>
+            </li>
+          ))}
+        </ul>
+        <dl className="mt-3 space-y-1 text-sm">
           <div className="flex justify-between"><dt className="text-[#2b2024]/70">Shipping</dt><dd className="font-medium">Free</dd></div>
-          <div className="flex justify-between border-t border-rose/60 pt-2 text-base text-burgundy"><dt className="font-medium">Total</dt><dd className="font-bold">{inr(price)}</dd></div>
+          <div className="flex justify-between border-t border-rose/60 pt-2 text-base text-burgundy"><dt className="font-medium">Total</dt><dd className="font-bold">{inr(total)}</dd></div>
         </dl>
       </div>
 
@@ -54,7 +71,7 @@ function ConfirmationInner() {
         {upiLink ? (
           <a href={upiLink} className="btn-primary w-full flex items-center justify-center gap-2">
             <svg className="h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><path d="M10.5 13.5L7.5 21l-3-3L1.5 21l3-7.5h6zm3-3L16.5 3l3 3L22.5 3l-3 7.5h-6zM12 12l-1.5-6h3L12 12zm0 0l1.5 6h-3l1.5-6z"/></svg>
-            Pay {inr(price)} via UPI
+            Pay {inr(total)} via UPI
           </a>
         ) : (
           <p className="text-sm text-rosedeep">UPI payment is not configured. Please pay via WhatsApp.</p>

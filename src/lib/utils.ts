@@ -16,7 +16,7 @@ export const sortedImages = (p: Product): Img[] =>
 export const mainImage = (p: Product) => sortedImages(p)[0]?.url || '';
 export const backImage = (p: Product) => (p.product_images || []).find((i) => i.kind === 'back')?.url;
 export const sizesOf = (p: Product) => [...(p.product_sizes || [])].sort((a, b) => a.sort_order - b.sort_order);
-export const sellable = (p: Product) => !p.out_of_stock && sizesOf(p).some((s) => s.enabled && s.stock > 0 && (s.price != null || p.price != null));
+export const sellable = (p: Product) => !p.out_of_stock && sizesOf(p).some((s) => s.enabled && s.stock > 0);
 export const discountPct = (p: Product) => (p.mrp && p.price && p.mrp > p.price ? Math.round((1 - p.price / p.mrp) * 100) : 0);
 export const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 export const PRODUCT_SELECT = '*, product_sizes(*), product_images(*)';

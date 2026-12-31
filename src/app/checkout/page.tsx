@@ -1,74 +1,60 @@
 'use client';
 import Link from 'next/link';
-import { useSearchParams, useRouter } from 'next/navigation';
-import { useState, useEffect, Suspense } from 'react';
+import { useRouter } from 'next/navigation';
+import { useState, Suspense } from 'react';
+import { useCart } from '@/lib/cart';
+import { usePricedCart } from '@/lib/usePricedCart';
 import { inr, waLink } from '@/lib/utils';
-import type { Product } from '@/lib/types';
+import OrderSummary from '@/components/OrderSummary';
 
 const STATES = ['Andhra Pradesh','Arunachal Pradesh','Assam','Bihar','Chhattisgarh','Goa','Gujarat','Haryana','Himachal Pradesh','Jharkhand','Karnataka','Kerala','Madhya Pradesh','Maharashtra','Manipur','Meghalaya','Mizoram','Nagaland','Odisha','Punjab','Rajasthan','Sikkim','Tamil Nadu','Telangana','Tripura','Uttar Pradesh','Uttarakhand','West Bengal','Delhi','Jammu & Kashmir','Ladakh','Chandigarh','Puducherry','Andaman & Nicobar','Dadra & Nagar Haveli and Daman & Diu','Lakshadweep'];
 
 function CheckoutInner() {
-  const params = useSearchParams();
   const router = useRouter();
-  const sku = params.get('sku') || '';
-  const selectedSize = params.get('size') || '';
-
-  const [product, setProduct] = useState<Product | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { items, clear } = useCart();
+  const { priced, loading } = usePricedCart();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [f, setF] = useState({ name: '', mobile: '', address: '', city: '', state: '', pincode: '' });
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
 
-  useEffect(() => {
-    if (!sku) return;
-    fetch(`/api/product?sku=${encodeURIComponent(sku)}`)
-      .then((r) => r.json())
-      .then((d) => { if (d.ok) setProduct(d.product); else setErr('Product not found'); })
-      .catch(() => setErr('Could not load product'))
-      .finally(() => setLoading(false));
-  }, [sku]);
-
-  if (!sku || !selectedSize) return (
+  if (loading || !priced) return <p className="p-10 text-center">Loading...</p>;
+  if (!priced.lines.length) return (
     <div className="px-4 py-20 text-center">
-      <h1 className="text-4xl">No product selected</h1>
+      <h1 className="text-4xl">Your cart is empty</h1>
       <Link href="/shop" className="btn-primary mt-6 inline-block">Browse products</Link>
     </div>
   );
-
-  if (loading) return <p className="p-10 text-center">Loading...</p>;
-  if (!product) return (
-    <div className="px-4 py-20 text-center">
-      <h1 className="text-4xl">Product not found</h1>
-      <Link href="/shop" className="btn-primary mt-6 inline-block">Browse products</Link>
-    </div>
-  );
-
-  const sizeObj = (product.product_sizes || []).find((s) => s.size === selectedSize);
-  const price = sizeObj?.price ?? product.price ?? 0;
-  const imageUrl = (product.product_images || []).find((i) => i.is_main)?.url || (product.product_images || [])[0]?.url || '';
 
   async function placeOrder(e: React.FormEvent) {
     e.preventDefault();
     setErr('');
     setBusy(true);
     try {
-      const r = await fetch('/api/order', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ sku, size: selectedSize }),
-      });
-      const d = await r.json();
-      if (d.ok) {
-        const q = new URLSearchParams({
-          sku, size: selectedSize, price: String(price),
-          customerName: f.name, mobile: f.mobile,
-          productName: product!.name,
+      const errors: string[] = [];
+      for (const line of priced!.lines) {
+        const r = await fetch('/api/order', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sku: line.code, size: line.size }),
         });
-        router.push(`/order-confirmation?${q.toString()}`);
-      } else {
-        setErr(d.error || 'Sorry, that size just sold out.');
+        const d = await r.json();
+        if (!d.ok) errors.push(`${line.code} (${line.size}): ${d.error || 'sold out'}`);
       }
+      if (errors.length) {
+        setErr('Some items could not be ordered:\n' + errors.join('\n'));
+        setBusy(false);
+        return;
+      }
+      const itemsSummary = priced!.lines.map((l) => ({ code: l.code, name: l.name, size: l.size, qty: l.qty, price: l.unitPrice }));
+      const q = new URLSearchParams({
+        total: String(priced!.total),
+        items: JSON.stringify(itemsSummary),
+        customerName: f.name,
+        mobile: f.mobile,
+      });
+      clear();
+      router.push(`/order-confirmation?${q.toString()}`);
     } catch {
       setErr('Something went wrong. Please try again.');
     }
@@ -110,31 +96,16 @@ function CheckoutInner() {
               <input required pattern="[0-9]{6}" inputMode="numeric" maxLength={6} className="input" value={f.pincode} onChange={set('pincode')} autoComplete="postal-code" />
             </div>
           </div>
-          {err && <p role="alert" className="rounded bg-rose/40 p-3 text-sm text-rosedeep">{err}</p>}
-          <button className="btn-primary w-full" disabled={busy}>
-            {busy ? 'Placing order...' : `Place Order - ${inr(price)}`}
+          {err && <p role="alert" className="whitespace-pre-line rounded bg-rose/40 p-3 text-sm text-rosedeep">{err}</p>}
+          <button className="btn-primary w-full" disabled={busy || !priced.ok}>
+            {busy ? 'Placing order...' : `Place Order - ${inr(priced.total)}`}
           </button>
           <p className="text-center text-xs text-[#2b2024]/60">You will be directed to pay via UPI after placing your order.</p>
         </form>
 
-        <div className="card">
-          <h2 className="text-2xl">Order summary</h2>
-          <div className="mt-4 flex gap-4">
-            {imageUrl && <img src={imageUrl} alt={product.name} className="h-28 w-20 rounded object-cover" />}
-            <div className="flex-1 text-sm">
-              <p className="font-serif text-xl text-burgundy">{product.code}</p>
-              <p>{product.name}</p>
-              <p className="mt-1 text-[#2b2024]/70">Size: {selectedSize}</p>
-            </div>
-          </div>
-          <dl className="mt-4 space-y-1 text-sm">
-            <div className="flex justify-between"><dt>Price</dt><dd>{inr(price)}</dd></div>
-            <div className="flex justify-between"><dt>Shipping</dt><dd>Free</dd></div>
-            <div className="flex justify-between border-t border-rose/60 pt-2 text-base font-medium text-burgundy">
-              <dt>Total</dt><dd>{inr(price)}</dd>
-            </div>
-          </dl>
-          <a href={waLink(`Hi SANIA, I have a question about ${sku}`)} target="_blank" rel="noreferrer" className="mt-4 block text-center text-sm text-burgundy underline">Need help? Chat on WhatsApp</a>
+        <div className="space-y-4">
+          <OrderSummary priced={priced} />
+          <a href={waLink('Hi SANIA, I have a question about my order')} target="_blank" rel="noreferrer" className="block text-center text-sm text-burgundy underline">Need help? Chat on WhatsApp</a>
         </div>
       </div>
     </div>

@@ -39,7 +39,7 @@ export default function ProductBuy({ productId, code, name = '', sizes, canBuy, 
       {cur && cur.stock <= 5 && <p className="mt-2 text-sm text-[#2b2024]/70">Only {cur.stock} left</p>}
       {hasSizePricing && cur?.price != null && <p className="mt-3 text-xl font-medium text-burgundy">{inr(cur.price)}</p>}
       {hasSizePricing && !cur && <p className="mt-3 text-sm text-[#2b2024]/60">Select a size to see the price</p>}
-      {canBuy ? <button className="btn-primary mt-6 w-full" onClick={goToCheckout}>Buy Now</button>
+      {sizes.some((s) => s.stock > 0) ? <button className="btn-primary mt-6 w-full" onClick={goToCheckout}>Buy Now</button>
         : <a href={waLink(`Hi SANIA, I'd like to order ${code} ${name}`)} target="_blank" rel="noreferrer" className="btn-primary mt-6 block w-full text-center">Order on WhatsApp</a>}
       {msg && <p role="alert" className="mt-3 text-sm text-rosedeep">{msg}</p>}
     </div>

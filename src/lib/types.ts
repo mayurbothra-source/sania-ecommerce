@@ -1,4 +1,4 @@
-export type Size = { id: string; product_id: string; size: string; stock: number; enabled: boolean; sort_order: number };
+export type Size = { id: string; product_id: string; size: string; stock: number; price: number | null; enabled: boolean; sort_order: number };
 export type Img = { id: string; product_id: string; url: string; kind: 'front' | 'back' | 'gallery'; is_main: boolean; sort_order: number };
 export type Product = {
   id: string; code: string; slug: string; name: string; collection: string; tagline: string | null; description: string | null;

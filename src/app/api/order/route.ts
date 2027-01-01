@@ -4,7 +4,7 @@ import { sheetMode } from '@/lib/sheet';
 
 export async function POST(req: Request) {
   if (!sheetMode()) return NextResponse.json({ ok: false, error: 'Not enabled' }, { status: 404 });
-  const p = z.object({ sku: z.string().trim().min(1).max(40), size: z.enum(['M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL', '6XL']) }).safeParse(await req.json().catch(() => null));
+  const p = z.object({ sku: z.string().trim().min(1).max(40), size: z.enum(['M', 'L', 'XL', '2XL', '3XL', '4XL', '5XL', '6XL']), qty: z.number().int().min(1).max(10).optional() }).safeParse(await req.json().catch(() => null));
   if (!p.success) return NextResponse.json({ ok: false, error: 'Invalid request' }, { status: 400 });
   try {
     let r = await fetch(process.env.SHEET_URL!, {

@@ -71,6 +71,7 @@ function doPost(e) {
 
     var sku = String(body.sku || '').trim();
     var size = String(body.size || '').trim().toUpperCase();
+    var orderQty = Math.max(1, Math.min(10, Number(body.qty) || 1));
     if (!sku || SIZES.indexOf(size) < 0) return json_({ ok: false, error: 'Invalid sku or size' });
 
     var t = readTable_();
@@ -86,9 +87,10 @@ function doPost(e) {
     var cell = t.sheet.getRange(rowPos + t.dataStart + 1, colIdx + 1);
     var qty = Number(cell.getValue());
     if (!(qty > 0)) return json_({ ok: false, error: 'Out of stock' });
-    cell.setValue(qty - 1);
+    if (qty < orderQty) return json_({ ok: false, error: 'Only ' + qty + ' left in stock' });
+    cell.setValue(qty - orderQty);
     SpreadsheetApp.flush();
-    return json_({ ok: true, sku: sku, size: size, qty: qty - 1 });
+    return json_({ ok: true, sku: sku, size: size, qty: qty - orderQty });
   } catch (err) {
     return json_({ ok: false, error: String(err) });
   } finally {

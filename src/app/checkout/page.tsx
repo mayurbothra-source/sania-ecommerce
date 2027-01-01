@@ -36,7 +36,7 @@ function CheckoutInner() {
         const r = await fetch('/api/order', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ sku: line.code, size: line.size }),
+          body: JSON.stringify({ sku: line.code, size: line.size, qty: line.qty }),
         });
         const d = await r.json();
         if (!d.ok) errors.push(`${line.code} (${line.size}): ${d.error || 'sold out'}`);

@@ -74,6 +74,8 @@ function ConfirmationInner() {
               <svg className="h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><path d="M10.5 13.5L7.5 21l-3-3L1.5 21l3-7.5h6zm3-3L16.5 3l3 3L22.5 3l-3 7.5h-6zM12 12l-1.5-6h3L12 12zm0 0l1.5 6h-3l1.5-6z"/></svg>
               Pay {inr(total)} via UPI
             </button>
+            <p className="text-xs text-[#2b2024]/60">UPI ID: <span className="select-all font-medium">{UPI_ID}</span></p>
+            <p className="text-xs text-[#2b2024]/50">If the button doesn&apos;t open your UPI app, copy the UPI ID above and pay manually in GPay / PhonePe / Paytm.</p>
           </div>
         ) : (
           <p className="text-sm text-rosedeep">UPI payment is not configured. Please pay via WhatsApp.</p>
